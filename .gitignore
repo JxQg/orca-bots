@@ -1,0 +1,9 @@
+# Local user config & backups
+PROJECTS.md
+*.bak
+.DS_Store
+Thumbs.db
+
+# Local logs / scratch
+*.log
+.scratch/
