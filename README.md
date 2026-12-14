@@ -19,14 +19,17 @@ All shared files are deployed directly into your Orca bots root (`~/.orca/bots/`
 | `reviewer` | Cross-project | Independent read-only verifier: reviews `git diff` and verification output, returns `PASS` or `CHANGES_REQUESTED`; **never edits tracked files or commits** | **Must differ from the Dev Worker model** |
 | `docs` | Cross-project | Post-merge documentation & knowledge sync: checks doc impact, opens doc-only PRs, optionally syncs major decisions to OpenViking (`openviking-memory`) | Strong technical writing / summarization model |
 | `shipper` | PRs: all projects<br>Release: GitHub allowlist | Delivery & release gatekeeper: opens structured PRs/MRs, runs `watch-pr`, and executes two-stage GitHub releases for allowlisted repos; **never auto-merges or tags without approval** | Disciplined execution model |
-| `patrol` | GitHub allowlist only | Lightweight read-only GitHub monitor (Issues, conflicting PRs, failed CI, security alerts); **zero writes, never touches servers or databases** | Lightweight / low-cost model |
+| `patrol` | GitHub allowlist only | Lightweight read-only incremental GitHub monitor via local `gh` zero-token precheck (new/updated issues, PR commits/reviews, merged PRs, conflicts, CI failures—no `@bot` mentions required); **zero writes, never touches servers or databases** | Lightweight / low-cost model |
 
 ### Three Human Approval Gates
 
 ```text
-Owner direct request ──────────────────────────┐
-                                               ▼
-GitHub Issue / patrol alert ─► [chief triage] ─► [Gate #1: Owner approves new Issue plan]
+GitHub activity (Issue updates / PR commits / PR merges / CI failures)
+      │
+      ▼ (every 5 min local gh zero-token delta precheck, no @bot needed)
+  [patrol read-only inspect] ──► handoff ──► [chief triage/route] ─► [Gate #1: Owner approves new Issue plan]
+                                               ▲
+Owner direct request ──────────────────────────┘
                                                │
                                                ▼
                          Spawn ephemeral [Dev Worker] (isolated git worktree)
@@ -103,7 +106,8 @@ GitHub Issue / patrol alert ─► [chief triage] ─► [Gate #1: Owner approve
    - **Windows (`pwsh 7+`)**: `pwsh -File ./scripts/propose-bots.ps1 -Lang en`
    - **macOS / Linux**: `bash ./scripts/propose-bots.sh --lang en`
 4. Grant least-privilege connectors/tools:
-   - `chief`, `patrol`, `docs`, `shipper`: connect **GitHub Connector** for your selected repositories.
+   - **Local `gh` auth (required)**: Incremental GitHub detection and actions run via local signed-in `gh` CLI—**no `@bot` mentions required** and no mandatory Orca GitHub Connector dependency.
+   - **GitHub Connector (optional)**: Connect only if you also want native `watch-pr` events, `github.security_alert` (`--with-connector-events`), or direct `@bot` replies in GitHub threads.
    - `docs`: optionally allow `openviking-memory` if you use OpenViking.
    - `patrol`: keep strictly read-only—do **not** attach database or SSH/server tools.
 
@@ -126,12 +130,12 @@ Safety guarantees of `install`:
 - Installs `WORKER_SPEC_TEMPLATE.md` and the platform precheck script into `~/.orca/bots/templates/` and `~/.orca/bots/scripts/`.
 
 ### 3. Register Your Projects in `~/.orca/bots/PROJECTS.md`
-Edit `~/.orca/bots/PROJECTS.md` to fill in your default dev worker engine (`<DEV_AGENT>` / `<DEV_EFFORT>`) and add your active project block(s).
+Edit `~/.orca/bots/PROJECTS.md` to fill in your default dev worker engine and model (`<DEV_AGENT>` / `<DEV_MODEL>` / `<DEV_EFFORT>`; individual project blocks can override them with `dev_agent` / `dev_model` / `dev_effort`) and add your active project block(s).
 
 Because `PROJECTS.md` uses a structured **human + machine-readable** key-value header per project, both the bots and the automation/precheck scripts read from this single source of truth.
 
 ### 4. Register (or Update) Automations
-Preview first, then apply (idempotent upsert by automation name—re-running updates existing rules in place):
+Preview first, then apply (idempotent upsert by automation name). By default this registers `chief`'s weekday brief and `patrol`'s 5-minute zero-token delta precheck (0 tokens when idle; wakes `patrol` on new/updated issues, PR pushes, PR merges, conflicts, or CI failures and hands off to `chief`). Customize cadence with `-PatrolCron` / `--patrol-cron`, or opt into Connector security alerts with `-WithConnectorEvents` / `--with-connector-events`:
 
 - **Windows (`pwsh 7+`)**:
   ```powershell

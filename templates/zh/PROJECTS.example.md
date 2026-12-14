@@ -10,6 +10,7 @@
 
 - `worker_spec_template`: `../templates/WORKER_SPEC_TEMPLATE.md`
 - `default_dev_agent`: `<DEV_AGENT>`
+- `default_dev_model`: `<DEV_MODEL>`（Orca 要求传入 `--effort` 时必须同时指定 `--model`，留空会导致 `--effort` 失效并回退到 Agent 默认模型）
 - `default_dev_effort`: `<DEV_EFFORT>`
 - `windows_shell`: `pwsh` (要求 PowerShell 7+，拒绝 Windows PowerShell 5.x；如本机仅装有 PS 5，必须停止并提示用户安装 PowerShell 7+)
 - `unix_shell`: `bash` / `zsh` (macOS / Linux)
@@ -31,6 +32,9 @@
 - `remote_repo`: `owner/example-oss-app`
 - `cli`: `gh`
 - `base_branch`: `main`
+- `dev_agent`: `<DEV_AGENT>`（可选，项目级覆盖；未填时继承全局 `default_dev_agent`）
+- `dev_model`: `<DEV_MODEL>`（可选，项目级覆盖；未填时继承全局 `default_dev_model`）
+- `dev_effort`: `<DEV_EFFORT>`（可选，项目级覆盖；未填时继承全局 `default_dev_effort`）
 - `dev_review_pr`: `enabled`
 - `docs_auto_check`: `enabled`
 - `docs_external_kb`: `openviking`
@@ -80,6 +84,9 @@
 - `remote_repo`: `group/example-private-service`
 - `cli`: `glab`
 - `base_branch`: `main`
+- `dev_agent`: `<DEV_AGENT>`
+- `dev_model`: `<DEV_MODEL>`
+- `dev_effort`: `<DEV_EFFORT>`
 - `dev_review_pr`: `enabled`
 - `docs_auto_check`: `manual`
 - `docs_external_kb`: `none`

@@ -19,14 +19,17 @@
 | `reviewer` | 跨项目通用 | 独立只读验收专家：审查 `git diff` 与门禁验证证据，输出 `PASS` / `CHANGES_REQUESTED`；**严禁改代码或提交** | **必须与开发 Worker 跨模型** |
 | `docs` | 跨项目通用 | PR 合并后自动核查文档影响；仅改文档并走文档 PR；重大决策按项目开关可选同步 OpenViking（`openviking-memory`） | 强长文总结与技术写作模型 |
 | `shipper` | PR 全项目通用<br>发版按白名单 | 交付发布官：提规范 PR/MR + `watch-pr` 盯 CI；白名单 GitHub 项目支持两段式发版；**严禁擅自 Merge 或未批打 Tag** | 严谨执行型模型 |
-| `patrol` | 仅 GitHub 白名单 | 轻量只读仓库巡检（Issue、冲突 PR、CI 失败、安全告警）；**绝对只读，绝不碰服务器与数据库** | 轻量省 Token 模型 |
+| `patrol` | 仅 GitHub 白名单 | 轻量只读仓库增量巡检（通过本机 `gh` 零 Token 预检捕获 Issue 新增/新评论、PR 新提交/新评论/新合并/冲突与 CI 失败，不依赖 `@bot` 提及）；**绝对只读，绝不碰服务器与数据库** | 轻量省 Token 模型 |
 
 ### 三道人工门禁闭环
 
 ```text
-Owner 对话直接提需求 ──────────────────────────┐
-                                               ▼
-GitHub 新 Issue / patrol 告警 ─► [chief 分诊] ─► [门禁 #1: 新 Issue 方案待 Owner 确认]
+GitHub 变更（Issue 新内容/PR 新提交/PR 合并/CI 失败）
+      │
+      ▼（每 5 分钟本机 gh 零 Token 增量预检，无需 @bot）
+  [patrol 只读核实] ──► handoff ──► [chief 分诊/路由] ─► [门禁 #1: 新 Issue 方案待 Owner 确认]
+                                               ▲
+Owner 对话直接提需求 ──────────────────────────┘
                                                │
                                                ▼
                          拉起短命 [开发 Worker]（独立 git worktree）
@@ -103,7 +106,8 @@ GitHub 新 Issue / patrol 告警 ─► [chief 分诊] ─► [门禁 #1: 新 Is
    - **Windows (`pwsh 7+`)**：`pwsh -File ./scripts/propose-bots.ps1 -Lang zh`
    - **macOS / Linux**：`bash ./scripts/propose-bots.sh --lang zh`
 4. 按最小权限配置连接器与工具：
-   - `chief`、`patrol`、`docs`、`shipper`：连接 **GitHub Connector** 并勾选目标仓库。
+   - **本机 `gh` 认证（必选）**：`patrol`、`chief`、`docs`、`shipper` 的 GitHub 增量监测与操作均基于本机已登录的 `gh` CLI，**不需要在 GitHub 评论里 `@bot`**，也无需强制绑定 Orca GitHub Connector。
+   - **GitHub Connector（可选）**：仅当你希望使用 `watch-pr` 原生事件推送、安全告警推送（`--with-connector-events`）或在 GitHub 评论中直接 `@bot` 时按需连接。
    - `docs`：如需知识沉淀，保留 `openviking-memory` 工具权限。
    - `patrol`：严格只读，**不要**挂载数据库或服务器 SSH 工具。
 
@@ -126,12 +130,12 @@ GitHub 新 Issue / patrol 告警 ─► [chief 分诊] ─► [门禁 #1: 新 Is
 - 自动把 `WORKER_SPEC_TEMPLATE.md` 和对应平台的零 Token 预检脚本部署到 `~/.orca/bots/templates/` 与 `~/.orca/bots/scripts/`。
 
 ### 第 3 步：编辑 `~/.orca/bots/PROJECTS.md`
-打开 `~/.orca/bots/PROJECTS.md`，填入你的默认开发 Worker 引擎（`<DEV_AGENT>` / `<DEV_EFFORT>`）以及你的真实项目段落。
+打开 `~/.orca/bots/PROJECTS.md`，填入你的默认开发 Worker 引擎与模型（`<DEV_AGENT>` / `<DEV_MODEL>` / `<DEV_EFFORT>`；支持在每个项目区块用 `dev_agent` / `dev_model` / `dev_effort` 覆盖全局默认）以及你的真实项目段落。
 
 `PROJECTS.md` 采用**人机两读**的标准键值格式——Bot 和脚本均自动读取同一份文件，改一处全队生效。
 
 ### 第 4 步：注册/同步配套自动化规则（幂等 upsert）
-先预览再执行；以后在 `PROJECTS.md` 增删 GitHub 仓库后，重跑同一命令即可原地更新规则，不会重复创建：
+先预览再执行；默认注册 `chief` 工作日早报与 `patrol` 每 5 分钟零 Token 增量预检（无变化消耗 0 Token，有 Issue 新内容、PR 新提交、PR 合并、冲突或 CI 失败时立即唤醒 `patrol` 核查并转发 `chief`）。如需自定义间隔可传 `-PatrolCron` / `--patrol-cron`，如需额外监听 Connector 安全告警可加 `-WithConnectorEvents` / `--with-connector-events`：
 
 - **Windows (`pwsh 7+`)**：
   ```powershell

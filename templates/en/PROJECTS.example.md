@@ -10,6 +10,7 @@
 
 - `worker_spec_template`: `../templates/WORKER_SPEC_TEMPLATE.md`
 - `default_dev_agent`: `<DEV_AGENT>`
+- `default_dev_model`: `<DEV_MODEL>` (Orca requires `--model` whenever `--effort` is passed; omitting `--model` falls back to the agent's default model/effort)
 - `default_dev_effort`: `<DEV_EFFORT>`
 - `windows_shell`: `pwsh` (PowerShell 7+ required; legacy Windows PowerShell 5.x is rejected—stop and ask the user to install PowerShell 7+)
 - `unix_shell`: `bash` / `zsh` (macOS / Linux)
@@ -31,6 +32,9 @@
 - `remote_repo`: `owner/example-oss-app`
 - `cli`: `gh`
 - `base_branch`: `main`
+- `dev_agent`: `<DEV_AGENT>` (optional project override; inherits `default_dev_agent` if omitted)
+- `dev_model`: `<DEV_MODEL>` (optional project override; inherits `default_dev_model` if omitted)
+- `dev_effort`: `<DEV_EFFORT>` (optional project override; inherits `default_dev_effort` if omitted)
 - `dev_review_pr`: `enabled`
 - `docs_auto_check`: `enabled`
 - `docs_external_kb`: `openviking`
@@ -80,6 +84,9 @@
 - `remote_repo`: `group/example-private-service`
 - `cli`: `glab`
 - `base_branch`: `main`
+- `dev_agent`: `<DEV_AGENT>`
+- `dev_model`: `<DEV_MODEL>`
+- `dev_effort`: `<DEV_EFFORT>`
 - `dev_review_pr`: `enabled`
 - `docs_auto_check`: `manual`
 - `docs_external_kb`: `none`
